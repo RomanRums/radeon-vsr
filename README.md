@@ -9,6 +9,15 @@
 [![DirectML](https://img.shields.io/badge/Layer%20B-D3D12%20%2B%20DirectML%20Zero--Copy-107C10)](https://github.com/microsoft/DirectML)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+## Download Ready-to-Run Release (No Build Required)
+
+[![Download Radeon VSR v0.1.0](https://img.shields.io/badge/Download%20Ready--to--Run%20.exe-Radeon%20VSR%20v0.1.0%20(18.3%20MB)-ED1C24?style=for-the-badge&logo=github)](https://github.com/RomanRums/radeon-vsr/releases/latest)
+
+**Quick Start (30 seconds):**
+1. Download **`RadeonVSR-v0.1.0-win64.zip`** from [**Releases → Latest (`v0.1.0`)**](https://github.com/RomanRums/radeon-vsr/releases/tag/v0.1.0) and unzip it anywhere (e.g. `C:\Tools\RadeonVSR`) — already includes `radeon-vsr.exe`, `onnxruntime.dll`, `DirectML.dll`, verified FP16 models, and the compiled browser extension.
+2. Double-click **`radeon-vsr.exe`** — it auto-registers Chrome / Edge / Brave Native Messaging and sits in your system tray (`< 20 MB` RAM, `0%` GPU in idle).
+3. In Chrome / Edge / Brave open `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select `RadeonVSR\extension` → refresh any video tab. Press **`Alt + Shift + V`** for live **Split-Screen** comparison!
+
 ---
 
 ## Overview
