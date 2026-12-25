@@ -1,11 +1,13 @@
 fn main() {
     println!("cargo:rerun-if-changed=app.manifest");
+    println!("cargo:rerun-if-changed=assets/radeon-vsr.ico");
     println!("cargo:rerun-if-changed=build.rs");
 
     #[cfg(target_os = "windows")]
     {
         let mut res = winresource::WindowsResource::new();
         res.set_manifest_file("app.manifest");
+        res.set_icon("assets/radeon-vsr.ico");
         res.set("ProductName", "Radeon VSR");
         res.set(
             "FileDescription",

@@ -96,6 +96,32 @@ export function defaultContentState(): ContentState {
   };
 }
 
+/**
+ * Restores persisted MV3 session state after Service Worker sleep.
+ * CRITICAL: Never restores stale `suspended: true` or `split_screen: true` from a previous
+ * Game Yield session so newly opened videos after exiting a game always resume cleanly.
+ */
+export function restoreSessionState(stored: Partial<ContentState> | undefined | null): ContentState {
+  return {
+    ...defaultContentState(),
+    ...(stored ?? {}),
+    suspended: false,
+    split_screen: false,
+    daemon_connected: false,
+  };
+}
+
+/**
+ * Returns true ONLY for genuine DRM/CORS SecurityError exceptions on WebGPU importExternalTexture.
+ * Non-security GPU errors (InvalidStateError, OperationError, lost GPUDevice after fullscreen games)
+ * must trigger a clean WebGPU re-attach, NEVER a permanent DRM blacklist of the <video> element!
+ */
+export function isDrmSecurityError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const name = (err as { name?: unknown }).name;
+  return name === 'SecurityError';
+}
+
 export function inactiveStatus(): VideoStatusPayload {
   return {
     active: false,

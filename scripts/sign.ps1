@@ -7,7 +7,7 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(ValueFromRemainingArguments = $true)]
+    [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
     [string[]]$Targets,
     [string]$PublisherName = "RadeonVSR Local Publisher",
     [string]$TimestampUrl = "http://timestamp.digicert.com"

@@ -175,6 +175,122 @@ fn write_hkcu_native_messaging_keys(manifest_path: &Path) -> Result<(), NativeHo
     Ok(())
 }
 
+pub const WINDOWS_RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+pub const STARTUP_VALUE_NAME: &str = "RadeonVSR";
+
+pub fn format_startup_command(exe_path: &Path) -> String {
+    format!("\"{}\"", exe_path.to_string_lossy())
+}
+
+/// Enables or disables automatic launch on Windows sign-in via HKCU `...\CurrentVersion\Run`.
+#[cfg(windows)]
+pub fn set_launch_at_startup(enabled: bool, exe_path: &Path) -> Result<(), NativeHostError> {
+    use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+    use windows::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey,
+        RegCreateKeyExW, RegDeleteValueW, RegSetValueExW,
+    };
+    use windows::core::PCWSTR;
+
+    let subkey_wide = to_wide_null(WINDOWS_RUN_KEY);
+    let val_name_wide = to_wide_null(STARTUP_VALUE_NAME);
+    let mut hkey = HKEY::default();
+    let status = unsafe {
+        RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(subkey_wide.as_ptr()),
+            Some(0),
+            PCWSTR::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE,
+            None,
+            &mut hkey,
+            None,
+        )
+    };
+    if status != ERROR_SUCCESS {
+        return Err(NativeHostError::Win32(format!(
+            "RegCreateKeyExW({WINDOWS_RUN_KEY}) failed: {status:?}"
+        )));
+    }
+
+    let op_status = if enabled {
+        let cmd_wide = to_wide_null(&format_startup_command(exe_path));
+        let bytes: &[u8] = unsafe {
+            std::slice::from_raw_parts(cmd_wide.as_ptr().cast::<u8>(), cmd_wide.len() * 2)
+        };
+        unsafe {
+            RegSetValueExW(
+                hkey,
+                PCWSTR(val_name_wide.as_ptr()),
+                Some(0),
+                REG_SZ,
+                Some(bytes),
+            )
+        }
+    } else {
+        let st = unsafe { RegDeleteValueW(hkey, PCWSTR(val_name_wide.as_ptr())) };
+        if st == ERROR_FILE_NOT_FOUND {
+            ERROR_SUCCESS
+        } else {
+            st
+        }
+    };
+
+    unsafe {
+        let _ = RegCloseKey(hkey);
+    }
+
+    if op_status != ERROR_SUCCESS {
+        return Err(NativeHostError::Win32(format!(
+            "Startup registry update failed: {op_status:?}"
+        )));
+    }
+    info!(enabled, exe = %exe_path.display(), "Updated Windows startup registration");
+    Ok(())
+}
+
+/// Checks whether HKCU `...\CurrentVersion\Run\RadeonVSR` is currently registered.
+#[cfg(windows)]
+pub fn is_launch_at_startup_enabled() -> bool {
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, RegCloseKey, RegOpenKeyExW, RegQueryValueExW,
+    };
+    use windows::core::PCWSTR;
+
+    let subkey_wide = to_wide_null(WINDOWS_RUN_KEY);
+    let val_name_wide = to_wide_null(STARTUP_VALUE_NAME);
+    let mut hkey = HKEY::default();
+    let open = unsafe {
+        RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(subkey_wide.as_ptr()),
+            Some(0),
+            KEY_QUERY_VALUE,
+            &mut hkey,
+        )
+    };
+    if open != ERROR_SUCCESS {
+        return false;
+    }
+    let mut cb_data = 0u32;
+    let query = unsafe {
+        RegQueryValueExW(
+            hkey,
+            PCWSTR(val_name_wide.as_ptr()),
+            None,
+            None,
+            None,
+            Some(&mut cb_data),
+        )
+    };
+    unsafe {
+        let _ = RegCloseKey(hkey);
+    }
+    query == ERROR_SUCCESS && cb_data > 2
+}
+
 #[cfg(windows)]
 pub fn current_user_sid_string() -> Result<String, NativeHostError> {
     use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};

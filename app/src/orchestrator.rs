@@ -20,6 +20,8 @@ pub enum UserAction {
     ToggleVideoHdr,
     SetWatermark(WatermarkMode),
     ToggleSplitScreen,
+    ToggleLaunchAtStartup,
+    Restart,
     Quit,
 }
 
@@ -63,6 +65,7 @@ pub trait OrchestratorSink {
     fn send_overlay(&mut self, cmd: OverlayCommand);
     fn update_tray(&mut self, snapshot: TraySnapshot);
     fn on_game_yield_entered(&mut self);
+    fn on_launch_at_startup_changed(&mut self, _enabled: bool) {}
 }
 
 #[derive(Debug, Clone)]
@@ -113,6 +116,7 @@ pub struct Orchestrator {
     overlay_status: Option<OverlayStatusReport>,
     attached_overlay_hwnd: Option<isize>,
     should_quit: bool,
+    should_restart: bool,
 }
 
 impl Orchestrator {
@@ -140,11 +144,16 @@ impl Orchestrator {
             overlay_status: None,
             attached_overlay_hwnd: None,
             should_quit: false,
+            should_restart: false,
         }
     }
 
     pub fn should_quit(&self) -> bool {
         self.should_quit
+    }
+
+    pub fn should_restart(&self) -> bool {
+        self.should_restart
     }
 
     pub fn has_active_webgpu_session(&self) -> bool {
@@ -538,6 +547,18 @@ impl Orchestrator {
                     });
                     sink.update_tray(self.tray_snapshot());
                 }
+                UserAction::ToggleLaunchAtStartup => {
+                    self.config.launch_at_startup = !self.config.launch_at_startup;
+                    self.persist_config();
+                    sink.on_launch_at_startup_changed(self.config.launch_at_startup);
+                    sink.update_tray(self.tray_snapshot());
+                }
+                UserAction::Restart => {
+                    info!("User requested clean restart");
+                    sink.send_overlay(OverlayCommand::Shutdown);
+                    self.should_restart = true;
+                    self.should_quit = true;
+                }
                 UserAction::Quit => {
                     info!("User requested exit");
                     sink.send_overlay(OverlayCommand::Shutdown);
@@ -787,5 +808,32 @@ mod tests {
             m,
             DaemonToExtension::StateSync { display, .. } if *display == new_hdr
         )));
+    }
+
+    #[test]
+    fn startup_toggle_and_restart_actions_work_cleanly() {
+        let dir = tempdir().unwrap();
+        let cfg_path = dir.path().join("config.toml");
+        let mut orch = Orchestrator::new(Config::default(), Some(cfg_path.clone()), hdr_display());
+        let mut sink = MockSink::default();
+
+        assert!(!orch.tray_snapshot().config.launch_at_startup);
+        orch.handle_event(
+            OrchestratorEvent::UserAction(UserAction::ToggleLaunchAtStartup),
+            &mut sink,
+        );
+        assert!(orch.tray_snapshot().config.launch_at_startup);
+
+        let loaded = Config::load_from_path(&cfg_path).unwrap();
+        match loaded {
+            radeon_vsr_core::config::LoadOutcome::Loaded(c) => assert!(c.launch_at_startup),
+            other => panic!("Expected saved config, got {other:?}"),
+        }
+
+        assert!(!orch.should_restart());
+        assert!(!orch.should_quit());
+        orch.handle_event(OrchestratorEvent::UserAction(UserAction::Restart), &mut sink);
+        assert!(orch.should_restart());
+        assert!(orch.should_quit());
     }
 }

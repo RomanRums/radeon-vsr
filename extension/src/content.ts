@@ -10,6 +10,7 @@ import {
   CONTENT_PORT_NAME,
   defaultContentState,
   inactiveStatus,
+  isDrmSecurityError,
   type BgToContent,
   type ContentState,
   type ContentToBg,
@@ -19,6 +20,7 @@ import {
   FRAMETIME_BUDGET_MS,
   VsrRenderer,
   getGpuContext,
+  onGpuDeviceLost,
   releaseGpuContext,
   selectTier,
   stepDownTier,
@@ -64,7 +66,37 @@ interface ActiveSession {
 }
 
 let active: ActiveSession | null = null;
+let attachingVideo: HTMLVideoElement | null = null;
 let evalScheduled = false;
+let gpuRetryCount = 0;
+let gpuRetryTimer: number | undefined;
+const MAX_GPU_RETRIES = 6;
+const GPU_RETRY_DELAY_MS = 800;
+
+function clearGpuRetry(): void {
+  if (gpuRetryTimer !== undefined) {
+    window.clearTimeout(gpuRetryTimer);
+    gpuRetryTimer = undefined;
+  }
+}
+
+function scheduleGpuRetry(): void {
+  if (gpuRetryTimer !== undefined || gpuRetryCount >= MAX_GPU_RETRIES) return;
+  gpuRetryCount += 1;
+  gpuRetryTimer = window.setTimeout(() => {
+    gpuRetryTimer = undefined;
+    scheduleEvaluate();
+  }, GPU_RETRY_DELAY_MS * gpuRetryCount);
+}
+
+// Recover cleanly whenever Chromium resets the WebGPU device (e.g., exiting fullscreen DX12 games!)
+onGpuDeviceLost(() => {
+  if (active) teardownActive(false);
+  attachingVideo = null;
+  if (state.enabled && !state.suspended && !document.hidden) {
+    scheduleGpuRetry();
+  }
+});
 
 // ---------------------------------------------------------------------------
 // Background port (lazy reconnect if MV3 service worker restarts)
@@ -85,11 +117,20 @@ function connectPort(): void {
       }
       if (!wasSuspended && state.suspended) {
         // Game Yield: immediately release canvas + GPUDevice VRAM back to the game
+        clearGpuRetry();
+        attachingVideo = null;
         teardownActive(true);
         void releaseGpuContext();
         return;
       }
+      if (wasSuspended && !state.suspended) {
+        // Exiting Game Yield: reset retry budget so post-game video re-attaches reliably
+        gpuRetryCount = 0;
+        clearGpuRetry();
+      }
       if (!state.enabled) {
+        clearGpuRetry();
+        attachingVideo = null;
         teardownActive(true);
         return;
       }
@@ -319,14 +360,26 @@ function teardownActive(notifyInactive: boolean): void {
 }
 
 async function attachVideo(video: HTMLVideoElement): Promise<void> {
-  if (active?.video === video) return;
+  if (active?.video === video || attachingVideo === video) return;
+  attachingVideo = video;
   teardownActive(false);
 
   const parent = video.parentElement;
-  if (!parent) return;
+  if (!parent) {
+    attachingVideo = null;
+    return;
+  }
 
-  const ctx = await getGpuContext((file) => chrome.runtime.getURL(file));
-  if (!ctx || ctx.lost) return;
+  let ctx: Awaited<ReturnType<typeof getGpuContext>> = null;
+  try {
+    ctx = await getGpuContext((file) => chrome.runtime.getURL(file));
+  } finally {
+    if (attachingVideo === video) attachingVideo = null;
+  }
+  if (!ctx || ctx.lost) {
+    if (state.enabled && !state.suspended && !document.hidden) scheduleGpuRetry();
+    return;
+  }
   if (!state.enabled || state.suspended || !isEligibleVideo(video).ok) return;
   if (active) return; // another attach raced
 
@@ -486,6 +539,12 @@ async function onVideoFrame(
   const maxNits = state.display?.max_luminance_nits ?? 1000;
   const sdrWhiteNits = state.display?.sdr_white_nits ?? 200;
 
+  if (renderer.isDeviceLost) {
+    teardownActive(false);
+    scheduleGpuRetry();
+    return;
+  }
+
   let donePromise: Promise<number>;
   try {
     donePromise = renderer.render(video, {
@@ -496,23 +555,33 @@ async function onVideoFrame(
       splitScreen: state.split_screen,
       uvRect: session.uvRect,
     });
-  } catch {
-    // DRM / CORS SecurityError on importExternalTexture -> instant clean bypass, zero black screen!
-    drmVideos.add(video);
-    teardownActive(false);
-    sendStatus({
-      ...inactiveStatus(),
-      active: true,
-      width: srcW,
-      height: srcH,
-      fps: session.fps,
-      is_drm: true,
-    });
+  } catch (err) {
+    if (isDrmSecurityError(err)) {
+      // Genuine DRM / CORS SecurityError on importExternalTexture -> instant clean bypass!
+      drmVideos.add(video);
+      teardownActive(false);
+      sendStatus({
+        ...inactiveStatus(),
+        active: true,
+        width: srcW,
+        height: srcH,
+        fps: session.fps,
+        is_drm: true,
+      });
+    } else {
+      // Transient WebGPU device/context error (e.g. fullscreen game exit): recover & retry!
+      teardownActive(false);
+      void releaseGpuContext().then(() => {
+        if (state.enabled && !state.suspended && !document.hidden) scheduleGpuRetry();
+      });
+    }
     return;
   }
 
   if (!session.renderedFirstFrame) {
     session.renderedFirstFrame = true;
+    gpuRetryCount = 0;
+    clearGpuRetry();
     session.canvas.style.visibility = 'visible';
     updateWatermarkUi(session);
   }
@@ -568,7 +637,10 @@ async function onVideoFrame(
       });
     }
   } catch {
-    /* device lost handled by ctx.lost */
+    if (active === session && renderer.isDeviceLost) {
+      teardownActive(false);
+      if (state.enabled && !state.suspended && !document.hidden) scheduleGpuRetry();
+    }
   }
 }
 

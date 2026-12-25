@@ -6,6 +6,7 @@ import {
   CONTENT_PORT_NAME,
   defaultContentState,
   inactiveStatus,
+  restoreSessionState,
   type BgToContent,
   type ContentState,
   type ContentToBg,
@@ -35,7 +36,7 @@ const statuses = new Map<number, VideoStatusPayload>();
 const stateRestored = chrome.storage.session
   .get('state')
   .then((r) => {
-    if (r.state) state = { ...state, ...(r.state as ContentState), daemon_connected: false };
+    if (r.state) state = restoreSessionState(r.state as Partial<ContentState>);
   })
   .catch(() => undefined);
 
@@ -188,7 +189,17 @@ chrome.runtime.onConnect.addListener((port) => {
     } catch {
       /* closed */
     }
-    ensureNative();
+    if (nativePort && (state.suspended || !state.daemon_connected)) {
+      // Force fresh authoritative StateSync from daemon when a new tab attaches after Game Yield
+      sendNative({
+        type: 'hello',
+        browser: browserName(),
+        extension_version: chrome.runtime.getManifest().version,
+        tab_id: null,
+      });
+    } else {
+      ensureNative();
+    }
   });
 
   port.onMessage.addListener((msg: ContentToBg) => {
@@ -211,6 +222,9 @@ chrome.runtime.onConnect.addListener((port) => {
           nativePort.disconnect();
           nativePort = null;
           lastSentStatus = null;
+          // Clear transient Game Yield state on intentional idle disconnect (onDisconnect won't fire!)
+          state = { ...state, daemon_connected: false, suspended: false, split_screen: false };
+          persistState();
         }
       }, IDLE_DISCONNECT_MS);
     }

@@ -7,8 +7,9 @@ mod tray_flyout;
 mod watchdog;
 
 use crate::native_host::{
-    DEFAULT_PIPE_NAME, ExtensionClientHub, is_native_messaging_invocation,
-    register_native_messaging_host, run_bridge_mode,
+    DEFAULT_PIPE_NAME, ExtensionClientHub, is_launch_at_startup_enabled,
+    is_native_messaging_invocation, register_native_messaging_host, run_bridge_mode,
+    set_launch_at_startup,
 };
 use crate::orchestrator::{ClientId, Orchestrator, OrchestratorSink, TraySnapshot};
 use crate::overlay::{OverlayCommand, OverlayController};
@@ -47,6 +48,15 @@ impl OrchestratorSink for LiveSink {
 
     fn on_game_yield_entered(&mut self) {
         info!("Game Yield VRAM trim triggered (Layer A suspended, Layer B Evict()+Trim())");
+    }
+
+    fn on_launch_at_startup_changed(&mut self, enabled: bool) {
+        #[cfg(windows)]
+        if let Ok(exe_path) = std::env::current_exe()
+            && let Err(err) = set_launch_at_startup(enabled, &exe_path)
+        {
+            warn!(error = %err, enabled, "Failed to update Windows startup registry entry");
+        }
     }
 }
 
@@ -111,6 +121,21 @@ fn ensure_per_monitor_v2_dpi() {
     }
 }
 
+#[cfg(windows)]
+fn acquire_single_instance_mutex_with_retry() -> Option<SingleInstanceMutex> {
+    let wait_restart = std::env::args().any(|a| a == "--wait-restart");
+    let attempts = if wait_restart { 20 } else { 1 };
+    for i in 0..attempts {
+        if let Some(guard) = acquire_single_instance_mutex() {
+            return Some(guard);
+        }
+        if i + 1 < attempts {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+        }
+    }
+    None
+}
+
 fn main() {
     // LINE 1 INVARIANT: Dispatch Chrome/Edge/Brave Native Messaging bridge BEFORE any UI/GPU init!
     if is_native_messaging_invocation(std::env::args()) {
@@ -138,7 +163,7 @@ fn main() {
     {
         ensure_per_monitor_v2_dpi();
 
-        let _instance_guard = match acquire_single_instance_mutex() {
+        let _instance_guard = match acquire_single_instance_mutex_with_retry() {
             Some(g) => g,
             None => {
                 info!("Another instance of radeon-vsr.exe is already running; exiting");
@@ -147,7 +172,7 @@ fn main() {
         };
 
         let config_path = default_config_path();
-        let config = match Config::load_from_path(&config_path) {
+        let mut config = match Config::load_from_path(&config_path) {
             Ok(LoadOutcome::Loaded(c)) => c,
             Ok(LoadOutcome::CreatedDefault(c)) => {
                 info!(path = %config_path.display(), "Created default config.toml");
@@ -166,10 +191,17 @@ fn main() {
             }
         };
 
-        if let Ok(exe_path) = std::env::current_exe()
-            && let Err(err) = register_native_messaging_host(&exe_path, &[])
-        {
-            warn!(error = %err, "Auto-registration of HKCU Native Messaging host failed");
+        if let Ok(exe_path) = std::env::current_exe() {
+            if let Err(err) = register_native_messaging_host(&exe_path, &[]) {
+                warn!(error = %err, "Auto-registration of HKCU Native Messaging host failed");
+            }
+            // Keep config.launch_at_startup synchronized with HKCU Run key (and auto-heal moved exe path)
+            let reg_startup = is_launch_at_startup_enabled();
+            if config.launch_at_startup {
+                let _ = set_launch_at_startup(true, &exe_path);
+            } else if reg_startup {
+                config.launch_at_startup = true;
+            }
         }
 
         let initial_display = watchdog::query_initial_display_hdr();
@@ -227,7 +259,7 @@ fn main() {
             overlay: overlay_controller.clone(),
         };
 
-        rt.block_on(async move {
+        let should_restart = rt.block_on(async move {
             let pipe_handle = match native_host::spawn_pipe_server(
                 DEFAULT_PIPE_NAME.to_string(),
                 hub,
@@ -256,6 +288,7 @@ fn main() {
             if let Some(h) = pipe_handle {
                 h.abort();
             }
+            orchestrator.should_restart()
         });
 
         stop_flag.store(true, Ordering::Relaxed);
@@ -264,6 +297,19 @@ fn main() {
         let _ = watchdog_thread.join();
         let _ = overlay_thread.join();
         let _ = tray_thread.join();
-        info!("Radeon VSR exited cleanly");
+
+        // Release SingleInstanceMutex BEFORE spawning the restarted instance!
+        drop(_instance_guard);
+
+        if should_restart {
+            if let Ok(exe_path) = std::env::current_exe() {
+                info!(exe = %exe_path.display(), "Spawning restarted Radeon VSR instance");
+                let _ = std::process::Command::new(&exe_path)
+                    .arg("--wait-restart")
+                    .spawn();
+            }
+        } else {
+            info!("Radeon VSR exited cleanly");
+        }
     }
 }

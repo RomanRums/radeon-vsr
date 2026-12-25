@@ -248,6 +248,13 @@ export interface GpuContext {
 }
 
 let sharedCtx: Promise<GpuContext | null> | null = null;
+let releasingCtx: Promise<void> | null = null;
+const deviceLostListeners = new Set<() => void>();
+
+export function onGpuDeviceLost(listener: () => void): () => void {
+  deviceLostListeners.add(listener);
+  return () => deviceLostListeners.delete(listener);
+}
 
 async function checkModule(module: GPUShaderModule, label: string): Promise<void> {
   const info = await module.getCompilationInfo();
@@ -365,12 +372,22 @@ async function createGpuContext(resolveUrl: (file: string) => string): Promise<G
 
   void device.lost.then(() => {
     ctx.lost = true;
-    sharedCtx = null;
+    if (sharedCtx) sharedCtx = null;
+    for (const cb of deviceLostListeners) {
+      try {
+        cb();
+      } catch {
+        /* ignore listener errors */
+      }
+    }
   });
   return ctx;
 }
 
-export function getGpuContext(resolveUrl: (file: string) => string): Promise<GpuContext | null> {
+export async function getGpuContext(resolveUrl: (file: string) => string): Promise<GpuContext | null> {
+  if (releasingCtx) {
+    await releasingCtx.catch(() => undefined);
+  }
   if (!sharedCtx) {
     sharedCtx = createGpuContext(resolveUrl).catch((err) => {
       console.warn('[Radeon VSR] WebGPU init failed:', err);
@@ -378,15 +395,31 @@ export function getGpuContext(resolveUrl: (file: string) => string): Promise<Gpu
       return null;
     });
   }
-  return sharedCtx;
+  const ctx = await sharedCtx;
+  if (ctx && ctx.lost) {
+    sharedCtx = null;
+    return null;
+  }
+  return ctx;
 }
 
 /** Releases the shared device entirely (Game Yield: hands all VRAM back to the game). */
 export async function releaseGpuContext(): Promise<void> {
   const p = sharedCtx;
   sharedCtx = null;
-  const ctx = p ? await p : null;
-  if (ctx && !ctx.lost) ctx.device.destroy();
+  const work = (async () => {
+    const ctx = p ? await p.catch(() => null) : null;
+    if (ctx && !ctx.lost) {
+      ctx.lost = true;
+      ctx.device.destroy();
+    }
+  })();
+  releasingCtx = work;
+  try {
+    await work;
+  } finally {
+    if (releasingCtx === work) releasingCtx = null;
+  }
 }
 
 export function loadWeights(ctx: GpuContext, modelId: ModelId): Promise<LoadedWeights> {
@@ -565,6 +598,10 @@ export class VsrRenderer {
 
   get gpuProfile(): GpuProfileInfo {
     return this.ctx.gpuProfile;
+  }
+
+  get isDeviceLost(): boolean {
+    return this.ctx.lost;
   }
 
   isPreparedFor(srcW: number, srcH: number, tier: Tier): boolean {

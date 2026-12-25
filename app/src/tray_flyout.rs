@@ -19,7 +19,7 @@ use tracing::{info, warn};
 // Flyout Logical Geometry (DIPs at 96 DPI) & Pure Unit-Tested Hit-Testing
 // ---------------------------------------------------------------------------
 pub const FLYOUT_WIDTH_DIP: f32 = 328.0;
-pub const FLYOUT_HEIGHT_DIP: f32 = 308.0;
+pub const FLYOUT_HEIGHT_DIP: f32 = 342.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DipRect {
@@ -58,8 +58,10 @@ pub const RECT_WATERMARK_SEGMENTS: [DipRect; 3] = [
     DipRect::new(116.0, 228.0, 96.0, 28.0), // Subtle
     DipRect::new(216.0, 228.0, 96.0, 28.0), // Off
 ];
-pub const RECT_SPLIT_BTN: DipRect = DipRect::new(16.0, 268.0, 214.0, 26.0);
-pub const RECT_EXIT_BTN: DipRect = DipRect::new(238.0, 268.0, 74.0, 26.0);
+pub const RECT_SPLIT_BTN: DipRect = DipRect::new(16.0, 268.0, 296.0, 26.0);
+pub const RECT_STARTUP_BTN: DipRect = DipRect::new(16.0, 302.0, 132.0, 26.0);
+pub const RECT_RESTART_BTN: DipRect = DipRect::new(154.0, 302.0, 82.0, 26.0);
+pub const RECT_EXIT_BTN: DipRect = DipRect::new(242.0, 302.0, 70.0, 26.0);
 
 /// Pure DIP hit-test mapping a pointer click inside the Adrenalin flyout to a `UserAction`.
 pub fn hit_test_flyout(x_dip: f32, y_dip: f32) -> Option<UserAction> {
@@ -93,6 +95,12 @@ pub fn hit_test_flyout(x_dip: f32, y_dip: f32) -> Option<UserAction> {
     }
     if RECT_SPLIT_BTN.contains(x_dip, y_dip) {
         return Some(UserAction::ToggleSplitScreen);
+    }
+    if RECT_STARTUP_BTN.contains(x_dip, y_dip) {
+        return Some(UserAction::ToggleLaunchAtStartup);
+    }
+    if RECT_RESTART_BTN.contains(x_dip, y_dip) {
+        return Some(UserAction::Restart);
     }
     if RECT_EXIT_BTN.contains(x_dip, y_dip) {
         return Some(UserAction::Quit);
@@ -156,6 +164,10 @@ const CMD_WM_SUBTLE: usize = 1031;
 const CMD_WM_OFF: usize = 1032;
 #[cfg(windows)]
 const CMD_TOGGLE_SPLIT_SCREEN: usize = 1040;
+#[cfg(windows)]
+const CMD_TOGGLE_STARTUP: usize = 1041;
+#[cfg(windows)]
+const CMD_RESTART: usize = 1098;
 #[cfg(windows)]
 const CMD_EXIT: usize = 1099;
 
@@ -612,6 +624,53 @@ impl FlyoutRenderState {
                 RECT_SPLIT_BTN,
                 if snap.split_screen { &br_text } else { &br_muted },
             );
+
+            // Footer Row 2: Launch at Startup + Restart + Exit
+            let startup_rr = D2D1_ROUNDED_RECT {
+                rect: to_d2d_rect(RECT_STARTUP_BTN),
+                radiusX: 6.0,
+                radiusY: 6.0,
+            };
+            rt.FillRoundedRectangle(
+                &startup_rr,
+                if snap.config.launch_at_startup {
+                    &br_red
+                } else if self.hover == Some(UserAction::ToggleLaunchAtStartup) {
+                    &br_card_hover
+                } else {
+                    &br_card
+                },
+            );
+            let startup_txt = if snap.config.launch_at_startup {
+                "Win Startup: On"
+            } else {
+                "Win Startup: Off"
+            };
+            draw_text(
+                startup_txt,
+                &self.fmt_pill,
+                RECT_STARTUP_BTN,
+                if snap.config.launch_at_startup {
+                    &br_text
+                } else {
+                    &br_muted
+                },
+            );
+
+            let restart_rr = D2D1_ROUNDED_RECT {
+                rect: to_d2d_rect(RECT_RESTART_BTN),
+                radiusX: 6.0,
+                radiusY: 6.0,
+            };
+            rt.FillRoundedRectangle(
+                &restart_rr,
+                if self.hover == Some(UserAction::Restart) {
+                    &br_card_hover
+                } else {
+                    &br_card
+                },
+            );
+            draw_text("Restart", &self.fmt_pill, RECT_RESTART_BTN, &br_muted);
 
             let exit_rr = D2D1_ROUNDED_RECT {
                 rect: to_d2d_rect(RECT_EXIT_BTN),
@@ -1171,6 +1230,21 @@ fn show_dark_tray_menu(hwnd: HWND, state: &TrayWindowState) {
         CMD_TOGGLE_SPLIT_SCREEN,
         &split_label,
     );
+    append_str(
+        menu,
+        MF_STRING
+            | if snapshot.config.launch_at_startup {
+                MF_CHECKED
+            } else {
+                MF_UNCHECKED
+            },
+        CMD_TOGGLE_STARTUP,
+        "Launch at Windows Startup",
+    );
+    unsafe {
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+    }
+    append_str(menu, MF_STRING, CMD_RESTART, "Restart Radeon VSR");
     append_str(menu, MF_STRING, CMD_EXIT, "Exit Radeon VSR");
 
     let mut pt = POINT::default();
@@ -1205,6 +1279,8 @@ fn show_dark_tray_menu(hwnd: HWND, state: &TrayWindowState) {
         CMD_WM_SUBTLE => Some(UserAction::SetWatermark(WatermarkMode::Subtle)),
         CMD_WM_OFF => Some(UserAction::SetWatermark(WatermarkMode::Off)),
         CMD_TOGGLE_SPLIT_SCREEN => Some(UserAction::ToggleSplitScreen),
+        CMD_TOGGLE_STARTUP => Some(UserAction::ToggleLaunchAtStartup),
+        CMD_RESTART => Some(UserAction::Restart),
         CMD_EXIT => Some(UserAction::Quit),
         _ => None,
     };
@@ -1554,9 +1630,11 @@ mod tests {
             hit_test_flyout(260.0, 240.0),
             Some(UserAction::SetWatermark(WatermarkMode::Off))
         );
-        // Footer: Split-Screen + Exit
+        // Footer: Split-Screen + Startup + Restart + Exit
         assert_eq!(hit_test_flyout(100.0, 280.0), Some(UserAction::ToggleSplitScreen));
-        assert_eq!(hit_test_flyout(275.0, 280.0), Some(UserAction::Quit));
+        assert_eq!(hit_test_flyout(60.0, 315.0), Some(UserAction::ToggleLaunchAtStartup));
+        assert_eq!(hit_test_flyout(190.0, 315.0), Some(UserAction::Restart));
+        assert_eq!(hit_test_flyout(275.0, 315.0), Some(UserAction::Quit));
         // Header dead zone -> None
         assert_eq!(hit_test_flyout(100.0, 20.0), None);
     }

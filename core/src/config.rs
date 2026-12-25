@@ -31,6 +31,7 @@ pub struct Config {
     pub quality: QualityMode,
     pub video_hdr: bool,
     pub watermark: WatermarkMode,
+    pub launch_at_startup: bool,
     pub split_screen_hotkey: String,
     pub wgc_excluded_processes: Vec<String>,
 }
@@ -42,6 +43,7 @@ impl Default for Config {
             quality: QualityMode::Auto,
             video_hdr: true,
             watermark: WatermarkMode::AutoToast,
+            launch_at_startup: false,
             split_screen_hotkey: "Alt+Shift+V".to_string(),
             wgc_excluded_processes: vec![
                 "mpv.exe".to_string(),
@@ -262,6 +264,7 @@ mod tests {
             quality: QualityMode::Q3,
             video_hdr: false,
             watermark: WatermarkMode::Subtle,
+            launch_at_startup: true,
             split_screen_hotkey: "Ctrl+Alt+S".to_string(),
             wgc_excluded_processes: vec!["mpv.exe".to_string(), "potplayermini64.exe".to_string()],
         };

@@ -133,7 +133,8 @@ Measured directly on hardware via `extension/test/run_browser_tests.mjs`, `model
   - **Gray:** Idle / Disabled.
   - **AMD Red (`#ED1C24`):** Active upscaling (Layer A browser or Layer B desktop app).
   - **Amber (`#F59E0B`):** `Game Yield` active (3D game detected — 0% GPU, VRAM evicted & trimmed).
-- **Left-Click Tray Icon:** Opens the **Adrenalin Acrylic Flyout** (4 controls: `Super Resolution`, `Quality: Auto / 1–4`, `Video HDR`, `Watermark: Auto Toast / Subtle / Off`, plus `Split-Screen` & `Exit`).
+- **Left-Click Tray Icon:** Opens the **Adrenalin Acrylic Flyout** (4 controls: `Super Resolution`, `Quality: Auto / 1–4`, `Video HDR`, `Watermark: Auto Toast / Subtle / Off`, plus `Split-Screen`, `Win Startup: On/Off`, `Restart`, & `Exit`).
+- **Right-Click Tray Icon:** Quick Win11 dark context menu with all controls, `Launch at Windows Startup`, `Restart Radeon VSR`, and `Exit`.
 - **`Alt + Shift + V`:** Global Split-Screen comparison toggle (`ORIGINAL` vs `RADEON VSR` with live telemetry).
 - **Configuration File:** `%LOCALAPPDATA%\RadeonVSR\config.toml` (auto-created with atomic writes; supports custom `wgc_exclusions` and `split_screen_hotkey`).
 - **Logs:** `%LOCALAPPDATA%\RadeonVSR\logs\radeon-vsr.log` (strictly file-only; `stdout` is never touched so Native Messaging framing stays intact).
