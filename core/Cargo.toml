@@ -1,0 +1,33 @@
+[package]
+name = "radeon-vsr-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+directories.workspace = true
+tracing.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+libloading = "0.8"
+windows = { version = "0.60", features = [
+    "Win32_AI_MachineLearning_DirectML",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Security",
+    "Win32_System_Threading",
+] }

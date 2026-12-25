@@ -1,0 +1,21 @@
+{
+  "name": "radeon-vsr-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Radeon VSR zero-config MV3 extension (WebGPU ArtCNN + OLED Display-P3 HDR)",
+  "type": "module",
+  "scripts": {
+    "build:dev": "node build.mjs dev",
+    "build:cws": "node build.mjs cws",
+    "build:test": "node build.mjs test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:gpu": "node build.mjs test && node test/run_browser_tests.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.0",
+    "@webgpu/types": "^0.1.60",
+    "esbuild": "^0.25.0",
+    "puppeteer-core": "^24.10.0",
+    "typescript": "^5.8.0"
+  }
+}

@@ -1,0 +1,15 @@
+/target/
+/extension/node_modules/
+/extension/dist/
+/extension/dist-cws/
+/extension/dist-test/
+/models/.download_cache/
+/installer/*.cer
+/installer/*.pfx
+/installer/*.p12
+/installer/*.msix
+/installer/Output/
+/installer/runtime/
+*.log
+.DS_Store
+Thumbs.db

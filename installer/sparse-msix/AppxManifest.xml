@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:uap11="http://schemas.microsoft.com/appx/manifest/uap/windows10/11"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  IgnorableNamespaces="uap uap10 uap11 rescap desktop">
+
+  <!-- MUST match app/app.manifest <msix> and local signing cert character-for-character -->
+  <Identity
+    Name="RadeonVSR"
+    Publisher="CN=RadeonVSR Local Publisher"
+    Version="0.1.0.0"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Radeon VSR</DisplayName>
+    <PublisherDisplayName>Radeon VSR Local Publisher</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application
+      Id="RadeonVSRApp"
+      Executable="radeon-vsr.exe"
+      uap10:TrustLevel="mediumIL"
+      uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements
+        DisplayName="Radeon VSR"
+        Description="Native Video Super Resolution and OLED Video HDR Companion for AMD Radeon RX 6000 / 7000 / 9000 Series"
+        BackgroundColor="#121316"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+      </uap:VisualElements>
+      <Extensions>
+        <desktop:Extension
+          Category="windows.startupTask"
+          Executable="radeon-vsr.exe"
+          EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask
+            TaskId="RadeonVSRStartup"
+            Enabled="true"
+            DisplayName="Radeon VSR" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- runFullTrust is mandatory so PDH, Named Pipe, Toolhelp32, and GW_HWNDPREV Z-order work in mediumIL -->
+    <rescap:Capability Name="runFullTrust" />
+    <!-- Win11 24H2+ Borderless WGC without yellow capture frame -->
+    <uap11:Capability Name="graphicsCaptureWithoutBorder" />
+    <uap11:Capability Name="graphicsCaptureProgrammatic" />
+  </Capabilities>
+</Package>

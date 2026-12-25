@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "webgpu_models": {
+    "ArtCNN_C4F16_DN": {
+      "tier": "Q1",
+      "file": "assets/artcnn_c4f16_dn.bin",
+      "size_bytes": 24712,
+      "filters": 16,
+      "scale": 2,
+      "sha256": "c1ce93ce2aae92d43fe8e48514be93f2e7c2bfb44c571d834219757b934ee70f",
+      "source_url": "https://raw.githubusercontent.com/Artoriuz/ArtCNN/main/ONNX/ArtCNN_C4F16_DN.onnx",
+      "source_onnx_sha256": "c05055bec4149988cdaeadc9a67d4d7a1382f22f512302ba15510a5a7cca2b0e",
+      "license": "MIT (Artoriuz/ArtCNN)",
+      "verified_max_fp16_abs_err": 0.000306
+    },
+    "ArtCNN_C4F32_DN": {
+      "tier": "Q2/Q3/Q4",
+      "file": "assets/artcnn_c4f32_dn.bin",
+      "size_bytes": 95464,
+      "filters": 32,
+      "scale": 2,
+      "sha256": "ed2165bcfc901d744c2001c77903667c3146ec4c6e3bebb15b2329adb32e2a5c",
+      "source_url": "https://raw.githubusercontent.com/Artoriuz/ArtCNN/main/ONNX/ArtCNN_C4F32_DN.onnx",
+      "source_onnx_sha256": "5e11a24929cfec6b5e917e8407b92df180fc3ab813eae576832258c77a1d3ff4",
+      "license": "MIT (Artoriuz/ArtCNN)",
+      "verified_max_fp16_abs_err": 0.000385
+    }
+  },
+  "directml_models": {
+    "ArtCNN_C4F32_DN": {
+      "tier": "Q1",
+      "file": "models/packed/artcnn_c4f32_dn_512_fp16.onnx",
+      "size_bytes": 98345,
+      "channels": 1,
+      "scale": 2,
+      "tile_size": 512,
+      "tile_overlap": 16,
+      "input_shape": [
+        1,
+        1,
+        512,
+        512
+      ],
+      "output_shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "layout": "NCHW",
+      "dtype": "float16",
+      "opset": 17,
+      "sha256": "d380db0b208693d7b20dbc905402df9dcdcc0500014c7cb842f0d0816c7d03f2",
+      "source_url": "https://raw.githubusercontent.com/Artoriuz/ArtCNN/main/ONNX/ArtCNN_C4F32_DN.onnx",
+      "license": "MIT (Artoriuz/ArtCNN)",
+      "rx9070_benchmark": {
+        "tile_512_ms": 0.505,
+        "tiles_720p": 6,
+        "est_720p_to_1440p_ms": 3.03,
+        "tiles_1080p": 12,
+        "est_1080p_to_4k_ms": 6.06,
+        "output_min": 0.0,
+        "output_max": 1.0
+      }
+    },
+    "2x-NomosUni_span_multijpg": {
+      "tier": "Q2/Q3",
+      "file": "models/packed/2x_nomosuni_span_multijpg_512_fp16.onnx",
+      "size_bytes": 840300,
+      "channels": 3,
+      "scale": 2,
+      "tile_size": 512,
+      "tile_overlap": 16,
+      "input_shape": [
+        1,
+        3,
+        512,
+        512
+      ],
+      "output_shape": [
+        1,
+        3,
+        1024,
+        1024
+      ],
+      "layout": "NCHW",
+      "dtype": "float16",
+      "opset": 17,
+      "sha256": "ab1b09327ed73ef79ed600b7b266cd39cdd7e9b921360f06ac3385f407171901",
+      "source_url": "https://huggingface.co/Phips/2xNomosUni_span_multijpg_ldl/resolve/main/2xNomosUni_span_multijpg_ldl.safetensors",
+      "license": "CC-BY-4.0 (Phips/Helaman)",
+      "rx9070_benchmark": {
+        "tile_512_ms": 5.902,
+        "tiles_720p": 6,
+        "est_720p_to_1440p_ms": 35.41,
+        "tiles_1080p": 12,
+        "est_1080p_to_4k_ms": 70.82,
+        "output_min": -2.3223,
+        "output_max": 4.2188
+      }
+    },
+    "2x-OpenProteus_Compact": {
+      "tier": "Q4",
+      "file": "models/packed/2x_openproteus_compact_512_fp16.onnx",
+      "size_bytes": 1216312,
+      "channels": 3,
+      "scale": 2,
+      "tile_size": 512,
+      "tile_overlap": 16,
+      "input_shape": [
+        1,
+        3,
+        512,
+        512
+      ],
+      "output_shape": [
+        1,
+        3,
+        1024,
+        1024
+      ],
+      "layout": "NCHW",
+      "dtype": "float16",
+      "opset": 17,
+      "sha256": "ec20858c89f72e15f34dda0cd24b75494afbb7ffa78454db71cb68ab6df1e388",
+      "source_url": "https://github.com/Sirosky/Upscale-Hub/releases/download/OpenProteus/2x_OpenProteus_Compact_i2_70K_fp32.onnx",
+      "license": "OpenProteus (Sirosky/Upscale-Hub)",
+      "rx9070_benchmark": {
+        "tile_512_ms": 4.82,
+        "tiles_720p": 6,
+        "est_720p_to_1440p_ms": 28.92,
+        "tiles_1080p": 12,
+        "est_1080p_to_4k_ms": 57.84,
+        "output_min": 0.0,
+        "output_max": 1.0
+      }
+    }
+  }
+}
