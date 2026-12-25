@@ -8,7 +8,7 @@
 ;   - All 3 HKCU Native Messaging keys (Chrome, Edge, Brave) via --register-native-host (runasoriginaluser)
 
 #define MyAppName "Radeon VSR"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.2.0"
 #define MyAppPublisher "Radeon VSR Local Publisher"
 #define MyAppExeName "radeon-vsr.exe"
 

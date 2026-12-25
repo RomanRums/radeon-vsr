@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Radeon VSR",
   "short_name": "Radeon VSR",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AMD Radeon RX 6000 / 7000 / 9000 Video Super Resolution (ArtCNN WebGPU) + OLED-safe Video HDR for Chrome, Edge and Brave.",
   "minimum_chrome_version": "121",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3tugr3Hv8VclYr9UTwnb9SyfRRgqQwAAtMPrABzxE6I2IWH0DdPin24WBpkz2NLLXEvx9sAkzEspthyS9ngG8Gsl+Wr/t7yNxdIbyJOKkXLkeO+zZBedw5L4ZKBZ2r3dYmSMcy+SCOiJdUex5/kEzAZuipqKvlMmjo/aDjuF5uD2dRq0Cun+XpXYU7W6lJIX93qjgG9w6yiNCt5dHw9RcZphSDHY00gBTQivrBKazN1ZseZKJlUIzoc5NPzrcXPfItoR7erlbTcdPEzoo7FPXWs4WoCRqb8uAJ4caKv4fIu19iezvh4gm4wSWTtz9M+10oQ+IrsMqhaPRFPzhG5yCwIDAQAB",
